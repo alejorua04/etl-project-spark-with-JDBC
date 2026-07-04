@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  # Servicio 1: La base de datos PostgreSQL
+  postgres_db:
+    image: postgres:15
+    container_name: etl_postgres_container
+    environment:
+      POSTGRES_USER: mi_usuario
+      POSTGRES_PASSWORD: mi_password
+      POSTGRES_DB: etl_database
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Servicio 2: Tu pipeline de Python
+  etl_pipeline:
+    build: .  # Le dice a Compose que use el Dockerfile de esta carpeta
+    container_name: etl_python_container
+    depends_on:
+      - postgres_db  # Espera a que la base de datos se encienda primero
+    environment:
+      # Pasamos las credenciales como variables de entorno a Python
+      - DB_HOST=postgres_db
+      - DB_USER=mi_usuario
+      - DB_PASSWORD=mi_password
+      - DB_NAME=etl_database
+      - PYTHONPATH=/app
+    # Mapeamos los logs y la data para verlos en nuestra computadora real
+    volumes:
+      - ./logs:/app/logs
+      - ./data:/app/data
+
+volumes:
+  postgres_data:

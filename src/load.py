@@ -1,6 +1,12 @@
 import logging
 from src.database import get_connection
 from pathlib import Path
+from src.config import(
+    db_host,
+    db_user,
+    db_password,
+    db_name
+)
 
 path = Path(__file__).resolve().parent.parent
 
@@ -16,33 +22,27 @@ def load(df):
 
         cursor.execute('TRUNCATE TABLE stg_users;')
 
-        rows = [tuple(row) for row in df.collect()]
-        cursor.executemany("""
-            INSERT INTO stg_users(
-                id,
-                name,
-                username,
-                email,
-                address_street,
-                address_suite ,
-                address_city,
-                address_zipcode,
-                address_geo_lat,
-                address_geo_lng,
-                phone,
-                website,
-                company_name,
-                company_catchPhrase,
-                company_bs               
-            )
-            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s);
-        """,
-        rows)
+        conn.commit()
+
+        jdbc_url = f"jdbc:postgresql://{db_host}:5432/{db_name}"
+
+        properties = {
+            'user': db_user,
+            'password': db_password,
+            'driver': "org.postgresql.Driver"
+        }
+
+        df.write.jdbc(
+            url = jdbc_url,
+            table = 'stg_users',
+            mode = 'append',
+            properties = properties
+        )
 
         transform_sql = (path / 'sql' / 'transform_users.sql').read_text()
         cursor.execute(transform_sql)
 
-        logging.info(f'Loaded {len(rows)} rows')
+        logging.info("Loaded data into stg_users")
         conn.commit()
 
     except Exception as e:
